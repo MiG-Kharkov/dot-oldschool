@@ -55,8 +55,8 @@ class TerritoryGame {
         this.board[row][col].player = this.currentPlayer;
         this.updateCellDisplay(row, col);
 
-        // Check for territory capture
-        this.checkForCapture(row, col);
+        // Check for territory capture with priority system
+        this.checkForCaptureWithPriority(row, col);
 
         // Switch players
         this.currentPlayer = this.currentPlayer === 'blue' ? 'red' : 'blue';
@@ -83,18 +83,44 @@ class TerritoryGame {
         }
     }
 
-    checkForCapture(startRow, startCol) {
-        const player = this.currentPlayer;
-
-        // Use flood fill approach to find enclosed areas
-        const enclosedAreas = this.findEnclosedAreas(player);
+    checkForCaptureWithPriority(startRow, startCol) {
+        const currentPlayer = this.currentPlayer;
+        const opponent = currentPlayer === 'blue' ? 'red' : 'blue';
         
-        for (const area of enclosedAreas) {
+        // Priority 1: Check if current player creates new enclosures
+        const currentPlayerAreas = this.findEnclosedAreas(currentPlayer);
+        let capturedByCurrentPlayer = false;
+        
+        for (const area of currentPlayerAreas) {
             if (area.hasEnemyDots) {
-                this.captureTerritory(area.cells, player);
-                break; // Only capture one area per turn to avoid multiple captures
+                this.captureTerritory(area.cells, currentPlayer);
+                capturedByCurrentPlayer = true;
+                console.log(`${currentPlayer.toUpperCase()} captures territory (priority: new enclosure)`);
+                break; // Only capture one area per turn
             }
         }
+        
+        // Priority 2: If no capture by current player, check if the new dot is inside opponent's existing enclosure
+        if (!capturedByCurrentPlayer) {
+            const opponentAreas = this.findEnclosedAreas(opponent);
+            
+            for (const area of opponentAreas) {
+                // Check if the newly placed dot is inside this opponent's area
+                const isNewDotInArea = area.cells.some(cell => cell.row === startRow && cell.col === startCol);
+                
+                if (isNewDotInArea) {
+                    // The new dot should be immediately captured
+                    this.captureTerritory([{row: startRow, col: startCol}], opponent);
+                    console.log(`${opponent.toUpperCase()} captures new dot (priority: placed in existing enclosure)`);
+                    break;
+                }
+            }
+        }
+    }
+    
+    // Keep the old function for backward compatibility
+    checkForCapture(startRow, startCol) {
+        this.checkForCaptureWithPriority(startRow, startCol);
     }
 
     getPlayerDots(player) {

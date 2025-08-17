@@ -106,6 +106,7 @@
         <button id="pass">PASS</button>
         <button id="test-square">Test Square</button>
         <button id="test-diagonal">Test Diagonal</button>
+        <button id="test-priority">Test Priority</button>
     </div>
 
     <script>
@@ -163,7 +164,7 @@
                 this.updateCellDisplay(row, col);
 
                 console.log(`${this.currentPlayer} placed dot at (${row},${col})`);
-                this.checkForCapture();
+                this.checkForCaptureWithPriority(row, col);
 
                 this.currentPlayer = this.currentPlayer === 'blue' ? 'red' : 'blue';
                 this.updateUI();
@@ -187,17 +188,46 @@
                 }
             }
 
-            checkForCapture() {
-                const enclosedAreas = this.findEnclosedAreas(this.currentPlayer);
-                console.log(`Found ${enclosedAreas.length} enclosed areas`);
-
-                for (const area of enclosedAreas) {
+            checkForCaptureWithPriority(startRow, startCol) {
+                const currentPlayer = this.currentPlayer;
+                const opponent = currentPlayer === 'blue' ? 'red' : 'blue';
+                
+                console.log(`Checking capture with priority for ${currentPlayer} at (${startRow},${startCol})`);
+                
+                // Priority 1: Check if current player creates new enclosures
+                const currentPlayerAreas = this.findEnclosedAreas(currentPlayer);
+                let capturedByCurrentPlayer = false;
+                
+                console.log(`${currentPlayer} has ${currentPlayerAreas.length} enclosed areas`);
+                
+                for (const area of currentPlayerAreas) {
                     if (area.hasEnemyDots) {
-                        console.log(`Capturing area with ${area.cells.length} cells`);
-                        this.captureTerritory(area.cells);
+                        console.log(`${currentPlayer} captures ${area.cells.length} cells (priority: new enclosure)`);
+                        this.captureTerritory(area.cells, currentPlayer);
+                        capturedByCurrentPlayer = true;
                         break;
                     }
                 }
+                
+                // Priority 2: If no capture by current player, check if new dot is in opponent's enclosure
+                if (!capturedByCurrentPlayer) {
+                    const opponentAreas = this.findEnclosedAreas(opponent);
+                    console.log(`${opponent} has ${opponentAreas.length} enclosed areas`);
+                    
+                    for (const area of opponentAreas) {
+                        const isNewDotInArea = area.cells.some(cell => cell.row === startRow && cell.col === startCol);
+                        
+                        if (isNewDotInArea) {
+                            console.log(`${opponent} captures new dot (priority: placed in existing enclosure)`);
+                            this.captureTerritory([{row: startRow, col: startCol}], opponent);
+                            break;
+                        }
+                    }
+                }
+            }
+            
+            checkForCapture() {
+                this.checkForCaptureWithPriority(0, 0); // fallback
             }
 
             findEnclosedAreas(player) {
@@ -321,29 +351,29 @@
                 return area;
             }
 
-            captureTerritory(territory) {
+            captureTerritory(territory, capturingPlayer = this.currentPlayer) {
                 let capturedEnemyDots = 0;
 
                 for (const { row, col } of territory) {
                     const cell = this.board[row][col];
 
-                    if (cell.player && cell.player !== this.currentPlayer) {
+                    if (cell.player && cell.player !== capturingPlayer) {
                         capturedEnemyDots++;
-                        cell.player = this.currentPlayer;
+                        cell.player = capturingPlayer;
                     }
 
-                    cell.captured = this.currentPlayer;
+                    cell.captured = capturingPlayer;
                     cell.blocked = true;
                     this.updateCellDisplay(row, col);
                 }
 
-                if (this.currentPlayer === 'blue') {
+                if (capturingPlayer === 'blue') {
                     this.blueScore += territory.length;
                 } else {
                     this.redScore += territory.length;
                 }
 
-                console.log(`${this.currentPlayer.toUpperCase()} captured ${territory.length} cells (${capturedEnemyDots} enemy dots)`);
+                console.log(`${capturingPlayer.toUpperCase()} captured ${territory.length} cells (${capturedEnemyDots} enemy dots)`);
             }
 
             updateUI() {
@@ -412,6 +442,10 @@
                 document.getElementById('test-diagonal').addEventListener('click', () => {
                     this.createTestDiagonal();
                 });
+                
+                document.getElementById('test-priority').addEventListener('click', () => {
+                    this.createTestPriority();
+                });
             }
             
             createTestSquare() {
@@ -455,7 +489,30 @@
                 
                 console.log('Test diagonal enclosure created. Should capture red dot.');
                 console.log('Blue dots form a 3x3 square with red dot in center.');
-                this.checkForCapture();
+                this.checkForCaptureWithPriority(3, 3);
+            }
+            
+            createTestPriority() {
+                this.newGame();
+                
+                // Create blue enclosure first
+                const bluePositions = [
+                    [1, 1], [1, 2], [1, 3],
+                    [2, 1],         [2, 3],
+                    [3, 1], [3, 2], [3, 3]
+                ];
+                
+                for (const [row, col] of bluePositions) {
+                    this.board[row][col].player = 'blue';
+                    this.updateCellDisplay(row, col);
+                }
+                
+                // Capture the empty area
+                this.currentPlayer = 'blue';
+                this.checkForCaptureWithPriority(2, 2);
+                
+                console.log('Blue enclosure created and captured. Now try placing red dot inside...');
+                console.log('Click inside the blue area - red dot should be immediately captured');
             }
         }
 
