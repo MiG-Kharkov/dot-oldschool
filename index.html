@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoopSiege '80 - Retro Dots Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <div class="header">
+            <h1>LOOPSIEGE '80</h1>
+            <div class="score-board">
+                <div class="player-info blue-player">
+                    <span class="player-name">PLAYER 1</span>
+                    <span class="score" id="blue-score">0</span>
+                </div>
+                <div class="current-turn" id="current-turn">BLUE TURN</div>
+                <div class="player-info red-player">
+                    <span class="player-name">PLAYER 2</span>
+                    <span class="score" id="red-score">0</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="game-board" id="game-board"></div>
+        
+        <div class="controls">
+            <button id="new-game">NEW GAME</button>
+            <button id="pass">PASS</button>
+            <button id="help">HELP</button>
+        </div>
+        
+        <div class="help-panel" id="help-panel" style="display: none;">
+            <h3>HOW TO PLAY:</h3>
+            <p>• Click to place your dot on the grid</p>
+            <p>• Connect dots horizontally, vertically, AND diagonally</p>
+            <p>• Surround enemy dots to capture territory</p>
+            <p>• Captured enemy dots become yours</p>
+            <p>• Captured areas are sealed (no more moves allowed)</p>
+            <p>• Player with most territory wins!</p>
+            <p><strong>Example:</strong> Place dots in a square/circle around enemy dots</p>
+        </div>
+    </div>
+    
+    <script src="game.js"></script>
+</body>
+</html>

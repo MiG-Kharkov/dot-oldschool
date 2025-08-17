@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LoopSiege '80 - Test Version</title>
+    <style>
+        body {
+            background: #000;
+            color: #00ff00;
+            font-family: monospace;
+            padding: 20px;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(10, 20px);
+            grid-template-rows: repeat(8, 20px);
+            gap: 1px;
+            background: #222;
+            padding: 10px;
+            margin: 20px 0;
+        }
+
+        .cell {
+            width: 20px;
+            height: 20px;
+            background: #333;
+            border: 1px solid #555;
+            cursor: crosshair;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+
+        .cell:hover {
+            background: #666;
+        }
+
+        .cell.blue {
+            background: #00bfff;
+            color: #000;
+        }
+
+        .cell.red {
+            background: #ff4444;
+            color: #000;
+        }
+
+        .cell.captured-blue {
+            background: rgba(0, 191, 255, 0.3);
+            border-color: #00bfff;
+        }
+
+        .cell.captured-red {
+            background: rgba(255, 68, 68, 0.3);
+            border-color: #ff4444;
+        }
+
+        .cell.blocked {
+            cursor: not-allowed;
+        }
+
+        .controls {
+            margin: 20px 0;
+        }
+
+        button {
+            background: #000;
+            color: #00ff00;
+            border: 2px solid #00ff00;
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #00ff00;
+            color: #000;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>LOOPSIEGE '80 - TEST VERSION (10x8)</h1>
+
+    <div class="score-board">
+        <span>BLUE: <span id="blue-score">0</span></span>
+        <span id="current-turn">BLUE TURN</span>
+        <span>RED: <span id="red-score">0</span></span>
+    </div>
+
+    <div style="margin: 10px 0; color: #ccc; font-size: 12px;">
+        <p><strong>Test scenarios:</strong></p>
+        <p>1. Try creating a square with blue dots, put red dot inside</p>
+        <p>2. Try diagonal connections - they should work too!</p>
+        <p>3. Check console (F12) for debug info</p>
+    </div>
+    
+    <div class="game-board" id="game-board"></div>
+
+    <div class="controls">
+        <button id="new-game">NEW GAME</button>
+        <button id="pass">PASS</button>
+        <button id="test-square">Test Square</button>
+        <button id="test-diagonal">Test Diagonal</button>
+    </div>
+
+    <script>
+        class TestGame {
+            constructor() {
+                this.BOARD_WIDTH = 10;
+                this.BOARD_HEIGHT = 8;
+                this.currentPlayer = 'blue';
+                this.board = [];
+                this.gameBoard = document.getElementById('game-board');
+                this.blueScore = 0;
+                this.redScore = 0;
+
+                this.initializeBoard();
+                this.createGameBoard();
+                this.bindEvents();
+                this.updateUI();
+            }
+
+            initializeBoard() {
+                this.board = [];
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    this.board[row] = [];
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        this.board[row][col] = {
+                            player: null,
+                            captured: null,
+                            blocked: false
+                        };
+                    }
+                }
+            }
+
+            createGameBoard() {
+                this.gameBoard.innerHTML = '';
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        cell.textContent = `${row},${col}`;
+                        cell.addEventListener('click', () => this.handleCellClick(row, col));
+                        this.gameBoard.appendChild(cell);
+                    }
+                }
+            }
+
+            handleCellClick(row, col) {
+                if (this.board[row][col].player !== null || this.board[row][col].blocked) {
+                    return;
+                }
+
+                this.board[row][col].player = this.currentPlayer;
+                this.updateCellDisplay(row, col);
+
+                console.log(`${this.currentPlayer} placed dot at (${row},${col})`);
+                this.checkForCapture();
+
+                this.currentPlayer = this.currentPlayer === 'blue' ? 'red' : 'blue';
+                this.updateUI();
+            }
+
+            updateCellDisplay(row, col) {
+                const cellIndex = row * this.BOARD_WIDTH + col;
+                const cellElement = this.gameBoard.children[cellIndex];
+                const cellData = this.board[row][col];
+
+                cellElement.className = 'cell';
+                if (cellData.player) {
+                    cellElement.classList.add(cellData.player);
+                    cellElement.textContent = cellData.player[0].toUpperCase();
+                }
+                if (cellData.captured) {
+                    cellElement.classList.add(`captured-${cellData.captured}`);
+                }
+                if (cellData.blocked) {
+                    cellElement.classList.add('blocked');
+                }
+            }
+
+            checkForCapture() {
+                const enclosedAreas = this.findEnclosedAreas(this.currentPlayer);
+                console.log(`Found ${enclosedAreas.length} enclosed areas`);
+
+                for (const area of enclosedAreas) {
+                    if (area.hasEnemyDots) {
+                        console.log(`Capturing area with ${area.cells.length} cells`);
+                        this.captureTerritory(area.cells);
+                        break;
+                    }
+                }
+            }
+
+            findEnclosedAreas(player) {
+                // Create player mask
+                const playerMask = [];
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    playerMask[row] = [];
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        playerMask[row][col] = this.board[row][col].player === player;
+                    }
+                }
+
+                // Flood fill from borders
+                const externallyReachable = [];
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    externallyReachable[row] = new Array(this.BOARD_WIDTH).fill(false);
+                }
+
+                const queue = [];
+                // Add all border cells that are not player dots
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        if ((row === 0 || row === this.BOARD_HEIGHT - 1 ||
+                            col === 0 || col === this.BOARD_WIDTH - 1) &&
+                            !playerMask[row][col] && !this.board[row][col].blocked) {
+                            queue.push({ row, col });
+                            externallyReachable[row][col] = true;
+                        }
+                    }
+                }
+
+                // 8-way flood fill
+                const directions = [
+                    [-1, -1], [-1, 0], [-1, 1],
+                    [0, -1], [0, 1],
+                    [1, -1], [1, 0], [1, 1]
+                ];
+
+                while (queue.length > 0) {
+                    const { row, col } = queue.shift();
+
+                    for (const [dr, dc] of directions) {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+
+                        if (newRow >= 0 && newRow < this.BOARD_HEIGHT &&
+                            newCol >= 0 && newCol < this.BOARD_WIDTH &&
+                            !externallyReachable[newRow][newCol] &&
+                            !playerMask[newRow][newCol] &&
+                            !this.board[newRow][newCol].blocked &&
+                            this.canMoveTo(row, col, newRow, newCol, playerMask)) {
+
+                            externallyReachable[newRow][newCol] = true;
+                            queue.push({ row: newRow, col: newCol });
+                        }
+                    }
+                }
+
+                // Find enclosed areas
+                const enclosedAreas = [];
+                const visited = [];
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    visited[row] = new Array(this.BOARD_WIDTH).fill(false);
+                }
+
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        if (!externallyReachable[row][col] &&
+                            !playerMask[row][col] &&
+                            !visited[row][col] &&
+                            !this.board[row][col].blocked) {
+
+                            const area = this.floodFillArea(row, col, visited, playerMask);
+                            if (area.cells.length > 0) {
+                                enclosedAreas.push(area);
+                            }
+                        }
+                    }
+                }
+
+                return enclosedAreas;
+            }
+
+            floodFillArea(startRow, startCol, visited, playerMask) {
+                const area = { cells: [], hasEnemyDots: false };
+                const queue = [{ row: startRow, col: startCol }];
+                visited[startRow][startCol] = true;
+
+                const directions = [
+                    [-1, -1], [-1, 0], [-1, 1],
+                    [0, -1], [0, 1],
+                    [1, -1], [1, 0], [1, 1]
+                ];
+
+                while (queue.length > 0) {
+                    const { row, col } = queue.shift();
+                    area.cells.push({ row, col });
+
+                    const cell = this.board[row][col];
+                    if (cell.player && cell.player !== this.currentPlayer) {
+                        area.hasEnemyDots = true;
+                    }
+
+                    for (const [dr, dc] of directions) {
+                        const newRow = row + dr;
+                        const newCol = col + dc;
+
+                        if (newRow >= 0 && newRow < this.BOARD_HEIGHT &&
+                            newCol >= 0 && newCol < this.BOARD_WIDTH &&
+                            !visited[newRow][newCol] &&
+                            !playerMask[newRow][newCol] &&
+                            !this.board[newRow][newCol].blocked &&
+                            this.canMoveTo(row, col, newRow, newCol, playerMask)) {
+
+                            visited[newRow][newCol] = true;
+                            queue.push({ row: newRow, col: newCol });
+                        }
+                    }
+                }
+
+                return area;
+            }
+
+            captureTerritory(territory) {
+                let capturedEnemyDots = 0;
+
+                for (const { row, col } of territory) {
+                    const cell = this.board[row][col];
+
+                    if (cell.player && cell.player !== this.currentPlayer) {
+                        capturedEnemyDots++;
+                        cell.player = this.currentPlayer;
+                    }
+
+                    cell.captured = this.currentPlayer;
+                    cell.blocked = true;
+                    this.updateCellDisplay(row, col);
+                }
+
+                if (this.currentPlayer === 'blue') {
+                    this.blueScore += territory.length;
+                } else {
+                    this.redScore += territory.length;
+                }
+
+                console.log(`${this.currentPlayer.toUpperCase()} captured ${territory.length} cells (${capturedEnemyDots} enemy dots)`);
+            }
+
+            updateUI() {
+                document.getElementById('blue-score').textContent = this.blueScore;
+                document.getElementById('red-score').textContent = this.redScore;
+                document.getElementById('current-turn').textContent = `${this.currentPlayer.toUpperCase()} TURN`;
+                document.getElementById('current-turn').style.color = this.currentPlayer === 'blue' ? '#00bfff' : '#ff4444';
+            }
+
+            newGame() {
+                this.currentPlayer = 'blue';
+                this.blueScore = 0;
+                this.redScore = 0;
+                this.initializeBoard();
+
+                for (let row = 0; row < this.BOARD_HEIGHT; row++) {
+                    for (let col = 0; col < this.BOARD_WIDTH; col++) {
+                        this.updateCellDisplay(row, col);
+                    }
+                }
+                this.updateUI();
+            }
+
+            canMoveTo(fromRow, fromCol, toRow, toCol, playerMask) {
+                const dr = toRow - fromRow;
+                const dc = toCol - fromCol;
+                
+                // For orthogonal moves, no additional check needed
+                if (dr === 0 || dc === 0) {
+                    return true;
+                }
+                
+                // For diagonal moves, check if blocked by player dots
+                const cell1Row = fromRow + dr;
+                const cell1Col = fromCol;
+                const cell2Row = fromRow;
+                const cell2Col = fromCol + dc;
+                
+                // Check bounds
+                if (cell1Row < 0 || cell1Row >= this.BOARD_HEIGHT || 
+                    cell1Col < 0 || cell1Col >= this.BOARD_WIDTH ||
+                    cell2Row < 0 || cell2Row >= this.BOARD_HEIGHT || 
+                    cell2Col < 0 || cell2Col >= this.BOARD_WIDTH) {
+                    return true;
+                }
+                
+                // If both orthogonal neighbors are player dots, diagonal is blocked
+                const blocked = playerMask[cell1Row][cell1Col] && playerMask[cell2Row][cell2Col];
+                
+                if (blocked) {
+                    console.log(`Diagonal move from (${fromRow},${fromCol}) to (${toRow},${toCol}) BLOCKED by dots at (${cell1Row},${cell1Col}) and (${cell2Row},${cell2Col})`);
+                }
+                
+                return !blocked;
+            }
+
+            bindEvents() {
+                document.getElementById('new-game').addEventListener('click', () => {
+                    this.newGame();
+                });
+                
+                document.getElementById('test-square').addEventListener('click', () => {
+                    this.createTestSquare();
+                });
+                
+                document.getElementById('test-diagonal').addEventListener('click', () => {
+                    this.createTestDiagonal();
+                });
+            }
+            
+            createTestSquare() {
+                this.newGame();
+                // Create a 3x3 square with blue dots
+                const squarePositions = [
+                    [2, 2], [2, 3], [2, 4],
+                    [3, 2],         [3, 4],
+                    [4, 2], [4, 3], [4, 4]
+                ];
+                
+                for (const [row, col] of squarePositions) {
+                    this.board[row][col].player = 'blue';
+                    this.updateCellDisplay(row, col);
+                }
+                
+                // Put red dot in center
+                this.board[3][3].player = 'red';
+                this.updateCellDisplay(3, 3);
+                
+                console.log('Test square created. Blue should capture red dot when you place next blue dot.');
+            }
+            
+            createTestDiagonal() {
+                this.newGame();
+                // Create a simple diagonal enclosure
+                const diagonalPositions = [
+                    [2, 2], [2, 3], [2, 4],
+                    [3, 2],         [3, 4],
+                    [4, 2], [4, 3], [4, 4]
+                ];
+                
+                for (const [row, col] of diagonalPositions) {
+                    this.board[row][col].player = 'blue';
+                    this.updateCellDisplay(row, col);
+                }
+                
+                // Put red dot in center
+                this.board[3][3].player = 'red';
+                this.updateCellDisplay(3, 3);
+                
+                console.log('Test diagonal enclosure created. Should capture red dot.');
+                console.log('Blue dots form a 3x3 square with red dot in center.');
+                this.checkForCapture();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            new TestGame();
+        });
+    </script>
+</body>
+
+</html>
