@@ -356,9 +356,7 @@ class TerritoryGame {
             this.newGame();
         });
 
-        document.getElementById('pass').addEventListener('click', () => {
-            this.passMove();
-        });
+
 
         document.getElementById('help').addEventListener('click', () => {
             const helpPanel = document.getElementById('help-panel');
@@ -366,11 +364,7 @@ class TerritoryGame {
         });
     }
 
-    passMove() {
-        console.log(`${this.currentPlayer.toUpperCase()} passed their turn`);
-        this.currentPlayer = this.currentPlayer === 'blue' ? 'red' : 'blue';
-        this.updateUI();
-    }
+
 }
 
 // Initialize game when page loads
